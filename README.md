@@ -6,6 +6,23 @@
 
 ---
 
+## 🚀 NEW: Automated Daily VOC Bot
+
+**Skip the manual work.** The VOC Insight Bot runs automatically every morning at 9 AM IST, analyzes 1,840+ customer calls, and posts insights to Slack.
+
+📂 **See:** [`automation/README.md`](./automation/README.md) — Full automation setup guide
+
+**What it does:**
+- ✅ Fetches VOC reports from Greylabs AI (notify@greylabs.ai)
+- ✅ Analyzes with Groq LLM (llama-3.3-70b-versatile)
+- ✅ Extracts friction points, sentiment, and behavior patterns
+- ✅ Posts rich Slack insights to #cx-insights daily
+- ✅ Zero manual intervention — fully automated
+
+**Status:** ✅ Production Ready (Deployed 2026-03-29)
+
+---
+
 ## 🎯 Quick Start
 
 ```bash
