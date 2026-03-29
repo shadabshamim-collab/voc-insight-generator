@@ -149,6 +149,14 @@ Respond ONLY with valid JSON matching the specified schema."""
 
             response_text = message.choices[0].message.content
 
+            # Strip markdown code fences (Groq sometimes wraps JSON in ```json ... ```)
+            response_text = response_text.strip()
+            if response_text.startswith('```'):
+                response_text = response_text.split('```')[1]
+                if response_text.startswith('json'):
+                    response_text = response_text[4:]
+                response_text = response_text.rstrip('```').strip()
+
             # Parse JSON response
             try:
                 data = json.loads(response_text)
@@ -164,15 +172,21 @@ Respond ONLY with valid JSON matching the specified schema."""
                     return None
 
             # Construct VocResult
+            metrics = data.get("metrics", {})
+
+            # Ensure total_calls matches the actual data
+            if call_count > 0:
+                metrics["total_calls"] = call_count
+
             result = VocResult(
                 executive_summary=data.get("executive_summary", []),
                 top_friction_points=data.get("top_friction_points", []),
-                metrics=data.get("metrics", {}),
+                metrics=metrics,
                 sentiment_flags=data.get("sentiment_flags", []),
                 raw_analysis=response_text
             )
 
-            print("✅ VOC analysis complete")
+            print(f"✅ VOC analysis complete (analyzing {call_count} calls)")
             return result
 
         except Exception as e:

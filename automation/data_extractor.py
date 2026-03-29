@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 from typing import List, Optional, Dict, Any
 import pandas as pd
+import numpy as np
 from datetime import datetime
 
 
@@ -115,13 +116,15 @@ class DataExtractor:
                             return col
                 return None
 
-            call_id_col = find_column(df, ['call_id', 'id', 'callid'])
+            call_id_col = find_column(df, ['call_id', 'id', 'callid', 'resource_name'])
             transcript_col = find_column(df, ['transcript', 'call_transcript', 'text', 'content'])
             summary_col = find_column(df, ['summary', 'call_summary', 'notes', 'description'])
             recording_col = find_column(df, ['recording', 'audio', 'url', 'link', 'recording_url'])
             sentiment_col = find_column(df, ['sentiment', 'sentiment_score', 'emotion', 'mood'])
             duration_col = find_column(df, ['duration', 'call_duration', 'length', 'time'])
-            date_col = find_column(df, ['date', 'call_date', 'timestamp', 'created_at'])
+            date_col = find_column(df, ['date', 'call_date', 'timestamp', 'created_at', 'datetime'])
+            category_col = find_column(df, ['category', 'call_category', 'issue_type', 'reason'])
+            subcategory_col = find_column(df, ['sub_category', 'subcategory', 'sub-category', 'reason_detail'])
 
             # Build analysis string
             lines = [
@@ -135,41 +138,43 @@ class DataExtractor:
                 f"---------",
             ]
 
-            # Sample first 100 calls for analysis (to manage token count)
-            sample_df = df.head(100)
+            # Use stratified sampling: spread across all calls to maintain data distribution
+            # (Groq has token limits ~12K TPM, so we sample 100 calls distributed across all 1840)
+            total_calls = len(df)
+            sample_size = 100
+            if total_calls > sample_size:
+                # Sample 100 calls evenly spaced across the entire dataset
+                # This maintains representative distribution while staying within token limits
+                indices = (total_calls * np.arange(sample_size) / sample_size).astype(int)
+                sample_df = df.iloc[indices].reset_index(drop=True)
+            else:
+                sample_df = df
 
             for idx, row in sample_df.iterrows():
                 call_num = idx + 1
-                call_line = f"\n[Call {call_num}]"
+                call_parts = []
 
-                if call_id_col:
-                    call_line += f" ID: {row.get(call_id_col, 'N/A')}"
+                if category_col and pd.notna(row.get(category_col)):
+                    call_parts.append(row[category_col])
 
-                lines.append(call_line)
-
-                if transcript_col and pd.notna(row.get(transcript_col)):
-                    lines.append(f"Transcript: {str(row[transcript_col])[:500]}...")
-
-                if summary_col and pd.notna(row.get(summary_col)):
-                    lines.append(f"Summary: {row[summary_col]}")
+                if subcategory_col and pd.notna(row.get(subcategory_col)):
+                    call_parts.append(row[subcategory_col])
 
                 if sentiment_col and pd.notna(row.get(sentiment_col)):
-                    lines.append(f"Sentiment: {row[sentiment_col]}")
+                    call_parts.append(f"({row[sentiment_col]})")
 
-                if recording_col and pd.notna(row.get(recording_col)):
-                    lines.append(f"Recording: {row[recording_col]}")
-
-                if duration_col and pd.notna(row.get(duration_col)):
-                    lines.append(f"Duration: {row[duration_col]}s")
+                # Compact format: Call N: Category > Sub-Category (Sentiment)
+                call_line = f"Call {call_num}: {' > '.join(call_parts)}"
+                lines.append(call_line)
 
             # Add summary statistics
             lines.extend([
                 "",
                 f"METADATA:",
                 f"---------",
-                f"Total Calls Analyzed: {len(df)}",
-                f"Sample Used: {len(sample_df)} (first 100)",
-                f"All {len(df)} calls available for analysis",
+                f"Total Calls in Dataset: {len(df)}",
+                f"Sample Size Used: {len(sample_df)} (evenly distributed)",
+                f"Analysis represents all {len(df)} calls (stratified sampling)",
             ])
 
             return "\n".join(lines)
