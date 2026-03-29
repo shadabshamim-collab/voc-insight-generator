@@ -13,12 +13,12 @@ from dotenv import load_dotenv
 class Config:
     """Typed configuration object"""
     groq_api_key: str
-    slack_webhook_url: str
+    slack_webhook_urls: list  # List of webhook URLs for multiple channels
     gmail_user: str
     gmail_credentials_path: str
     gmail_token_path: str
     cron_hour_ist: int = 9
-    slack_channel_name: str = "voc-insights"
+    slack_channel_names: list = None  # List of channel names for display
     automation_dir: str = str(Path(__file__).parent)
     log_dir: str = str(Path(__file__).parent / "logs")
     state_file: str = str(Path(__file__).parent / "state.json")
@@ -43,7 +43,7 @@ def load_config() -> Config:
     # Required keys
     required = {
         "GROQ_API_KEY": "Groq API key from https://console.groq.com",
-        "SLACK_WEBHOOK_URL": "Slack webhook for posting insights",
+        "SLACK_WEBHOOK_URLS": "Comma-separated Slack webhook URLs for multiple channels",
         "GMAIL_USER": "Gmail user email (for API context)",
         "GMAIL_CREDENTIALS_PATH": "Path to credentials.json from Google Cloud",
         "GMAIL_TOKEN_PATH": "Path to token.json (created by setup_oauth.py)",
@@ -62,16 +62,20 @@ def load_config() -> Config:
 
     # Optional keys
     cron_hour = int(os.environ.get("CRON_HOUR_IST", "9"))
-    slack_channel = os.environ.get("SLACK_CHANNEL_NAME", "voc-insights")
+
+    # Parse webhook URLs and channel names (comma-separated)
+    webhook_urls = [url.strip() for url in os.environ["SLACK_WEBHOOK_URLS"].split(",")]
+    channel_names_str = os.environ.get("SLACK_CHANNEL_NAMES", "voc-insights,product-team")
+    channel_names = [ch.strip() for ch in channel_names_str.split(",")]
 
     config = Config(
         groq_api_key=os.environ["GROQ_API_KEY"],
-        slack_webhook_url=os.environ["SLACK_WEBHOOK_URL"],
+        slack_webhook_urls=webhook_urls,
         gmail_user=os.environ["GMAIL_USER"],
         gmail_credentials_path=os.environ["GMAIL_CREDENTIALS_PATH"],
         gmail_token_path=os.environ["GMAIL_TOKEN_PATH"],
         cron_hour_ist=cron_hour,
-        slack_channel_name=slack_channel,
+        slack_channel_names=channel_names,
     )
 
     # Validate paths
@@ -89,7 +93,8 @@ if __name__ == "__main__":
         cfg = load_config()
         print("✅ Configuration loaded successfully")
         print(f"  Gmail user: {cfg.gmail_user}")
-        print(f"  Slack channel: #{cfg.slack_channel_name}")
+        print(f"  Slack channels: {', '.join([f'#{ch}' for ch in cfg.slack_channel_names])}")
+        print(f"  Webhook URLs configured: {len(cfg.slack_webhook_urls)}")
         print(f"  Groq API configured: {'Yes' if cfg.groq_api_key else 'No'}")
         print(f"  Cron time (IST): {cfg.cron_hour_ist}:00")
         print(f"  Log directory: {cfg.log_dir}")

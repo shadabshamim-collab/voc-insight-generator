@@ -196,8 +196,8 @@ class DailyVocBot:
             # 7. Format and post to Slack
             self.log("📤 Posting to Slack...")
             poster = SlackPoster(
-                self.config.slack_webhook_url,
-                self.config.slack_channel_name
+                self.config.slack_webhook_urls,
+                self.config.slack_channel_names
             )
 
             blocks = poster.build_blocks(
@@ -274,8 +274,8 @@ class DailyVocBot:
         )
 
         poster = SlackPoster(
-            self.config.slack_webhook_url,
-            self.config.slack_channel_name
+            self.config.slack_webhook_urls,
+            self.config.slack_channel_names
         )
 
         blocks = poster.build_blocks(
@@ -288,15 +288,15 @@ class DailyVocBot:
             self.log("✅ Test post successful - check Slack!")
             return True
         else:
-            self.log("❌ Test post failed - check webhook URL")
+            self.log("❌ Test post failed - check webhook URLs")
             return False
 
     def _post_slack_error(self, error_msg: str) -> None:
         """Post error to Slack"""
         try:
             poster = SlackPoster(
-                self.config.slack_webhook_url,
-                self.config.slack_channel_name
+                self.config.slack_webhook_urls,
+                self.config.slack_channel_names
             )
             poster.post_error(error_msg)
         except:

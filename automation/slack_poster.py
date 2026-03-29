@@ -10,18 +10,22 @@ from voc_engine import VocResult
 
 
 class SlackPoster:
-    """Formats and posts VOC insights to Slack"""
+    """Formats and posts VOC insights to multiple Slack channels"""
 
-    def __init__(self, webhook_url: str, channel_name: str = "voc-insights"):
+    def __init__(self, webhook_urls: List[str], channel_names: List[str] = None):
         """
         Initialize poster
 
         Args:
-            webhook_url: Slack Incoming Webhook URL
-            channel_name: Channel to post to (for context)
+            webhook_urls: List of Slack Incoming Webhook URLs (one per channel)
+            channel_names: List of channel names for logging
         """
-        self.webhook_url = webhook_url
-        self.channel_name = channel_name
+        if isinstance(webhook_urls, str):
+            # Handle single webhook URL for backward compatibility
+            webhook_urls = [webhook_urls]
+
+        self.webhook_urls = webhook_urls
+        self.channel_names = channel_names or [f"channel_{i+1}" for i in range(len(webhook_urls))]
 
     def build_blocks(
         self,
@@ -190,36 +194,44 @@ class SlackPoster:
 
     def post(self, blocks: List[Dict[str, Any]]) -> bool:
         """
-        Post blocks to Slack webhook
+        Post blocks to all Slack webhooks (multiple channels)
 
         Args:
             blocks: List of Slack blocks
 
         Returns:
-            True if successful, False otherwise
+            True if all posts successful, False if any failed
         """
-        try:
-            payload = {
-                "blocks": blocks,
-                "text": "Daily VOC Insights"  # Fallback text
-            }
+        payload = {
+            "blocks": blocks,
+            "text": "Daily VOC Insights"  # Fallback text
+        }
 
-            response = requests.post(
-                self.webhook_url,
-                json=payload,
-                timeout=10
-            )
+        all_success = True
 
-            if response.status_code == 200:
-                print("✅ Slack post successful")
-                return True
-            else:
-                print(f"❌ Slack post failed: {response.status_code} - {response.text}")
-                return False
+        for i, webhook_url in enumerate(self.webhook_urls):
+            try:
+                channel_name = self.channel_names[i] if i < len(self.channel_names) else f"channel_{i+1}"
+                response = requests.post(
+                    webhook_url,
+                    json=payload,
+                    timeout=10
+                )
 
-        except Exception as e:
-            print(f"❌ Slack post error: {e}")
-            return False
+                if response.status_code == 200:
+                    print(f"✅ Posted to #{channel_name}")
+                else:
+                    print(f"❌ Post to #{channel_name} failed: {response.status_code}")
+                    all_success = False
+
+            except Exception as e:
+                channel_name = self.channel_names[i] if i < len(self.channel_names) else f"channel_{i+1}"
+                print(f"❌ Post to #{channel_name} error: {e}")
+                all_success = False
+
+        if all_success:
+            print("✅ Slack post successful (all channels)")
+        return all_success
 
     def post_error(self, error_message: str, date_range: str = "Today") -> bool:
         """
